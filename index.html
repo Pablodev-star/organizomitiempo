@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Master del Estudio: Edición Pro</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;900&display=swap');
+
+        :root {
+            --primary: #6c5ce7;
+            --primary-dark: #4834d4;
+            --success: #00b894;
+            --success-dark: #00a383;
+            --danger: #ff7675;
+            --danger-dark: #d63031;
+            --bg: #dfe6e9;
+            --card: #ffffff;
+            --text: #2d3436;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none; /* Evita selección de texto al tocar rápido */
+        }
+
+        body {
+            font-family: 'Nunito', sans-serif;
+            background-color: var(--bg);
+            background-image: radial-gradient(#b2bec3 1px, transparent 1px);
+            background-size: 20px 20px;
+            margin: 0;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* --- CONTENEDOR PRINCIPAL --- */
+        #game-app {
+            width: 100%;
+            max-width: 500px;
+            height: 100%;
+            max-height: 900px;
+            background: var(--card);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            box-shadow: 0 0 50px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        @media (min-width: 501px) {
+            #game-app {
+                height: 90vh;
+                border-radius: 25px;
+            }
+        }
+
+        /* --- BARRA DE ESTADO --- */
+        .header {
+            padding: 15px 20px;
+            display: flex;
+            gap: 10px;
+            background: white;
+            border-bottom: 2px solid #f1f2f6;
+            z-index: 10;
+        }
+
+        .stat-pill {
+            flex: 1;
+            background: #f1f2f6;
+            border-radius: 12px;
+            padding: 5px 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .stat-label { font-size: 0.7em; font-weight: 900; color: #b2bec3; letter-spacing: 1px; }
+        .stat-value { font-size: 1.1em; font-weight: 900; color: var(--text); z-index: 2; }
+        
+        .progress-fill {
+            position: absolute;
+            bottom: 0; left: 0;
+            height: 4px;
+            width: 100%;
+            background: #dfe6e9;
+        }
+        .fill-bar { height: 100%; transition: width 0.5s cubic-bezier(0.34, 1.56, 0.64, 1); }
+        .fill-energy { background: #fdcb6e; }
+        .fill-knowledge { background: var(--primary); }
+        .fill-fun { background: #00cec9; }
+
+        /* --- ESCENARIO --- */
+        .scene-container {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .character-avatar {
+            font-size: 80px;
+            margin-bottom: 20px;
+            filter: drop-shadow(0 10px 10px rgba(0,0,0,0.1));
+            transition: transform 0.3s;
+        }
+
+        .question-box {
+            background: #f8f9fa;
+            border: 2px solid #e9ecef;
+            border-radius: 20px;
+            padding: 20px;
+            text-align: center;
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: var(--text);
+            margin-bottom: 20px;
+            width: 100%;
+            line-height: 1.4;
+            box-shadow: 0 5px 0 #e9ecef;
+        }
+
+        /* --- BOTONES DE OPCIÓN --- */
+        .options-grid {
+            display: grid;
+            gap: 15px;
+            width: 100%;
+        }
+
+        .option-btn {
+            background: white;
+            border: 2px solid #e5e5e5;
+            border-bottom: 6px solid #e5e5e5; /* Efecto 3D */
+            border-radius: 16px;
+            padding: 18px 15px;
+            font-family: inherit;
+            font-size: 1rem;
+            font-weight: 700;
+            color: #636e72;
+            cursor: pointer;
+            transition: all 0.1s;
+            text-align: left;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            position: relative;
+        }
+
+        .option-btn:active {
+            transform: translateY(4px);
+            border-bottom-width: 2px;
+        }
+
+        .option-btn.selected-correct {
+            background: var(--success);
+            border-color: var(--success-dark);
+            color: white;
+        }
+
+        .option-btn.selected-wrong {
+            background: var(--danger);
+            border-color: var(--danger-dark);
+            color: white;
+            animation: shake 0.5s;
+        }
+
+        /* --- MODAL DE FEEDBACK (EL REHAUL IMPORTANTE) --- */
+        #feedback-overlay {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.4);
+            display: none;
+            justify-content: flex-end;
+            flex-direction: column;
+            z-index: 100;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        #feedback-sheet {
+            background: white;
+            border-top-left-radius: 30px;
+            border-top-right-radius: 30px;
+            padding: 30px 25px;
+            transform: translateY(100%);
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            box-shadow: 0 -10px 40px rgba(0,0,0,0.2);
+        }
+
+        .feedback-header {
+            font-size: 1.5rem;
+            font-weight: 900;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .feedback-text {
+            font-size: 1.1rem;
+            color: #636e72;
+            line-height: 1.5;
+            margin-bottom: 25px;
+        }
+
+        .next-btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-bottom: 5px solid var(--primary-dark);
+            width: 100%;
+            padding: 16px;
+            border-radius: 16px;
+            font-size: 1.2rem;
+            font-weight: 900;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            transition: transform 0.1s;
+        }
+        
+        .next-btn:active { transform: translateY(4px); border-bottom-width: 0; }
+        
+        .status-correct { color: var(--success); }
+        .status-wrong { color: var(--danger); }
+
+        /* --- ANIMACIONES --- */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-8px) rotate(-5deg); }
+            75% { transform: translateX(8px) rotate(5deg); }
+        }
+
+        @keyframes pop {
+            0% { transform: scale(0.8); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        /* Particulas Confeti CSS puro (simplificado para un archivo) */
+        .confetti {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background-color: #f2d74e;
+            animation: fall linear forwards;
+            top: -10px;
+            z-index: 99;
+        }
+
+        @keyframes fall {
+            to { transform: translateY(100vh) rotate(720deg); }
+        }
+
+        /* Pantallas finales */
+        .end-screen {
+            text-align: center;
+            padding: 20px;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            height: 100%;
+            justify-content: center;
+        }
+        
+        .end-title { font-size: 2.5rem; font-weight: 900; margin-bottom: 10px; }
+        .end-desc { font-size: 1.2rem; color: #636e72; margin-bottom: 30px; }
+        .score-circle {
+            width: 120px; height: 120px;
+            border-radius: 50%;
+            background: var(--primary);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3rem;
+            font-weight: 900;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 20px rgba(108, 92, 231, 0.4);
+        }
+
+    </style>
+</head>
+<body>
+
+<div id="game-app">
+    <div class="header">
+        <div class="stat-pill">
+            <span class="stat-label">ENERGÍA</span>
+            <span class="stat-value" id="val-energy">100%</span>
+            <div class="progress-fill"><div class="fill-bar fill-energy" id="bar-energy" style="width: 100%"></div></div>
+        </div>
+        <div class="stat-pill">
+            <span class="stat-label">NOTAS</span>
+            <span class="stat-value" id="val-knowledge">0%</span>
+            <div class="progress-fill"><div class="fill-bar fill-knowledge" id="bar-knowledge" style="width: 0%"></div></div>
+        </div>
+        <div class="stat-pill">
+            <span class="stat-label">DIVERSIÓN</span>
+            <span class="stat-value" id="val-fun">50%</span>
+            <div class="progress-fill"><div class="fill-bar fill-fun" id="bar-fun" style="width: 50%"></div></div>
+        </div>
+    </div>
+
+    <div class="scene-container" id="game-scene">
+        <div class="character-avatar" id="avatar">🤔</div>
+        <div class="question-box" id="question-text">
+            Cargando...
+        </div>
+        <div class="options-grid" id="options-container">
+            </div>
+    </div>
+
+    <div class="end-screen" id="end-screen">
+        <div class="score-circle" id="final-score">90%</div>
+        <div class="end-title" id="end-title">¡Genial!</div>
+        <p class="end-desc" id="end-desc">Mensaje final...</p>
+        <button class="next-btn" onclick="restartGame()">Jugar de nuevo</button>
+    </div>
+
+    <div id="feedback-overlay">
+        <div id="feedback-sheet">
+            <div class="feedback-header" id="fb-header">
+                </div>
+            <div class="feedback-text" id="fb-text">
+                Explicación de por qué es buena o mala idea.
+            </div>
+            <button class="next-btn" id="continue-btn">CONTINUAR</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    /* --- DATOS DEL JUEGO --- */
+    const gameData = {
+        start: {
+            avatar: "🎒",
+            text: "Son las 17:00. Acabas de llegar del colegio y tienes deberes de Matemáticas y estudiar Cono. ¿Qué haces primero?",
+            options: [
+                {
+                    text: "Merendar tranquilamente y descansar 20 min.",
+                    isCorrect: true,
+                    feedback: "¡Exacto! El cerebro necesita glucosa (comida) y desconectar un poco para rendir al máximo después.",
+                    stats: { energy: 10, knowledge: 5, fun: 5 },
+                    next: "workspace"
+                },
+                {
+                    text: "Ponerme YA a estudiar sin comer ni nada.",
+                    isCorrect: false,
+                    feedback: "¡Mala idea! Si no recargas energía, tu cerebro trabajará lento y te cansarás el doble.",
+                    stats: { energy: -20, knowledge: 0, fun: -10 },
+                    next: "workspace"
+                },
+                {
+                    text: "Jugar a la play hasta la hora de cenar.",
+                    isCorrect: false,
+                    feedback: "¡Peligro! La procrastinación (dejarlo para luego) hará que estudies con sueño y estrés por la noche.",
+                    stats: { energy: -10, knowledge: -10, fun: 20 },
+                    next: "rush_hour"
+                }
+            ]
+        },
+        workspace: {
+            avatar: "🪑",
+            text: "Te sientas en tu escritorio. Tienes el móvil en la mano y el libro cerrado. ¿Cómo preparas tu entorno?",
+            options: [
+                {
+                    text: "Dejo el móvil en la mesa por si me hablan.",
+                    isCorrect: false,
+                    feedback: "¡Error! Solo con ver el móvil, tu concentración baja. Si vibra, tardarás 15 min en volver a concentrarte.",
+                    stats: { energy: -5, knowledge: 0, fun: 5 },
+                    next: "study_method"
+                },
+                {
+                    text: "Saco todo de la mesa y dejo el móvil en otra habitación.",
+                    isCorrect: true,
+                    feedback: "¡Perfecto! 'Ojos que no ven, cerebro que se concentra'. Un entorno limpio ayuda a pensar claro.",
+                    stats: { energy: 5, knowledge: 10, fun: -5 },
+                    next: "study_method"
+                }
+            ]
+        },
+        rush_hour: {
+            avatar: "😰",
+            text: "¡Ups! Se te ha hecho tarde. Son las 20:30. Estás cansado. ¿Qué estrategia usas?",
+            options: [
+                {
+                    text: "Intentar leerlo todo rapidísimo.",
+                    isCorrect: false,
+                    feedback: "Leer rápido sin entender no sirve. Mañana en el examen no te acordarás de nada.",
+                    stats: { energy: -15, knowledge: 5, fun: -20 },
+                    next: "study_method"
+                },
+                {
+                    text: "Hacer solo lo más importante bien hecho.",
+                    isCorrect: true,
+                    feedback: "¡Bien salvado! Mejor asegurar los conceptos clave que intentar abarcar todo y no saber nada.",
+                    stats: { energy: -5, knowledge: 10, fun: -5 },
+                    next: "study_method"
+                }
+            ]
+        },
+        study_method: {
+            avatar: "🧠",
+            text: "Tienes que memorizar las partes de la célula. ¿Cómo lo estudias?",
+            options: [
+                {
+                    text: "Lo leo y lo repito como un loro hasta saberlo.",
+                    isCorrect: false,
+                    feedback: "Repetir es aburrido y poco eficaz. Se te olvidará en dos días.",
+                    stats: { energy: -15, knowledge: 10, fun: -10 },
+                    next: "exam"
+                },
+                {
+                    text: "Hago un dibujo (esquema) y me lo explico a mí mismo.",
+                    isCorrect: true,
+                    feedback: "¡Genial! El cerebro ama las imágenes. Si eres capaz de explicarlo, es que lo has aprendido.",
+                    stats: { energy: -5, knowledge: 25, fun: 5 },
+                    next: "exam"
+                }
+            ]
+        },
+        exam: {
+            avatar: "📝",
+            text: "Día del examen. Te encuentras una pregunta difícil que no recuerdas bien. ¿Qué haces?",
+            options: [
+                {
+                    text: "Me bloqueo y paso 20 minutos intentando recordarla.",
+                    isCorrect: false,
+                    feedback: "No pierdas tiempo. Si te bloqueas, aumenta la ansiedad y fallarás el resto.",
+                    stats: { energy: -20, knowledge: -5, fun: -20 },
+                    next: "end"
+                },
+                {
+                    text: "Paso a la siguiente y volveré luego si sobra tiempo.",
+                    isCorrect: true,
+                    feedback: "¡Estratega! Asegura los puntos fáciles primero. A veces, al seguir escribiendo, la memoria se desbloquea sola.",
+                    stats: { energy: 5, knowledge: 15, fun: 5 },
+                    next: "end"
+                }
+            ]
+        }
+    };
+
+    /* --- ESTADO Y LÓGICA --- */
+    let stats = { energy: 80, knowledge: 10, fun: 60 };
+    let currentSceneId = 'start';
+    let isTransitioning = false;
+
+    // UI Elements
+    const sceneEl = document.getElementById('game-scene');
+    const endScreenEl = document.getElementById('end-screen');
+    const avatarEl = document.getElementById('avatar');
+    const questionEl = document.getElementById('question-text');
+    const optionsEl = document.getElementById('options-container');
+    const feedbackOverlay = document.getElementById('feedback-overlay');
+    const feedbackSheet = document.getElementById('feedback-sheet');
+    const feedbackHeader = document.getElementById('fb-header');
+    const feedbackText = document.getElementById('fb-text');
+    const continueBtn = document.getElementById('continue-btn');
+
+    /* --- INICIO --- */
+    function init() {
+        renderScene('start');
+        updateStatsUI();
+    }
+
+    function renderScene(id) {
+        if(id === 'end') {
+            showEndGame();
+            return;
+        }
+
+        currentSceneId = id;
+        const data = gameData[id];
+        
+        // Animación de entrada suave
+        sceneEl.style.opacity = 0;
+        setTimeout(() => {
+            avatarEl.innerText = data.avatar;
+            questionEl.innerText = data.text;
+            
+            optionsEl.innerHTML = '';
+            data.options.forEach((opt, index) => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn';
+                btn.innerText = opt.text;
+                btn.onclick = () => handleChoice(opt, btn);
+                optionsEl.appendChild(btn);
+            });
+            
+            sceneEl.style.opacity = 1;
+        }, 200);
+        sceneEl.style.transition = 'opacity 0.3s';
+    }
+
+    function handleChoice(option, btnElement) {
+        if (isTransitioning) return;
+        isTransitioning = true;
+
+        // Efecto visual instantáneo en el botón
+        if (option.isCorrect) {
+            btnElement.classList.add('selected-correct');
+            triggerConfetti();
+            playSound('success');
+        } else {
+            btnElement.classList.add('selected-wrong');
+            document.getElementById('game-app').style.animation = 'shake 0.4s';
+            setTimeout(() => document.getElementById('game-app').style.animation = '', 400);
+            playSound('error');
+        }
+
+        // Actualizar datos internamente
+        updateStats(option.stats);
+
+        // Mostrar Feedback Modal
+        setTimeout(() => {
+            showFeedback(option);
+        }, 600);
+    }
+
+    function showFeedback(option) {
+        feedbackOverlay.style.display = 'flex';
+        // Forzar reflow
+        feedbackOverlay.offsetHeight; 
+        feedbackOverlay.style.opacity = 1;
+        feedbackSheet.style.transform = 'translateY(0)';
+
+        if (option.isCorrect) {
+            feedbackHeader.innerHTML = `<span style="font-size:1.5em">🎉</span> <span class="status-correct">¡CORRECTO!</span>`;
+            feedbackHeader.style.color = 'var(--success)';
+        } else {
+            feedbackHeader.innerHTML = `<span style="font-size:1.5em">🥀</span> <span class="status-wrong">¡UPS! MEJORABLE...</span>`;
+            feedbackHeader.style.color = 'var(--danger)';
+        }
+
+        feedbackText.innerText = option.feedback;
+
+        // Configurar botón continuar
+        continueBtn.onclick = () => {
+            closeFeedback(option.next);
+        };
+    }
+
+    function closeFeedback(nextSceneId) {
+        feedbackSheet.style.transform = 'translateY(100%)';
+        feedbackOverlay.style.opacity = 0;
+        
+        updateStatsUI(); // Actualizar barras visualmente ahora
+
+        setTimeout(() => {
+            feedbackOverlay.style.display = 'none';
+            isTransitioning = false;
+            renderScene(nextSceneId);
+        }, 300);
+    }
+
+    function updateStats(modifiers) {
+        stats.energy = Math.max(0, Math.min(100, stats.energy + modifiers.energy));
+        stats.knowledge = Math.max(0, Math.min(100, stats.knowledge + modifiers.knowledge));
+        stats.fun = Math.max(0, Math.min(100, stats.fun + modifiers.fun));
+    }
+
+    function updateStatsUI() {
+        document.getElementById('bar-energy').style.width = stats.energy + '%';
+        document.getElementById('val-energy').innerText = stats.energy + '%';
+        
+        document.getElementById('bar-knowledge').style.width = stats.knowledge + '%';
+        document.getElementById('val-knowledge').innerText = stats.knowledge + '%';
+        
+        document.getElementById('bar-fun').style.width = stats.fun + '%';
+        document.getElementById('val-fun').innerText = stats.fun + '%';
+    }
+
+    function showEndGame() {
+        sceneEl.style.display = 'none';
+        endScreenEl.style.display = 'flex';
+        
+        const finalScore = stats.knowledge;
+        const scoreCircle = document.getElementById('final-score');
+        const title = document.getElementById('end-title');
+        const desc = document.getElementById('end-desc');
+        
+        scoreCircle.innerText = finalScore;
+
+        if (finalScore >= 80) {
+            title.innerText = "¡MAESTRO SUPREMO!";
+            title.style.color = "var(--success)";
+            desc.innerText = "Has gestionado tu tiempo, tu energía y tu estudio como un profesional. ¡6º de Primaria es pan comido para ti!";
+            triggerConfetti();
+        } else if (finalScore >= 50) {
+            title.innerText = "¡BUEN TRABAJO!";
+            title.style.color = "var(--primary)";
+            desc.innerText = "Has aprobado y sabes estudiar, pero vigila esas distracciones y descansa un poco más.";
+        } else {
+            title.innerText = "NECESITAS REPASAR...";
+            title.style.color = "var(--danger)";
+            desc.innerText = "Te has quedado sin energía o sin conocimientos. ¡Inténtalo de nuevo aplicando mejores técnicas!";
+        }
+    }
+
+    function restartGame() {
+        stats = { energy: 80, knowledge: 10, fun: 60 };
+        sceneEl.style.display = 'flex';
+        endScreenEl.style.display = 'none';
+        updateStatsUI();
+        renderScene('start');
+    }
+
+    /* --- UTILIDADES --- */
+    
+    // Sistema simple de sonido (Simulado con UI Feedback)
+    function playSound(type) {
+        // En un entorno real cargaríamos Audio(), pero para mantener 1 archivo
+        // limpio sin assets externos, confiamos en el feedback visual.
+    }
+
+    // Generador de Confeti
+    function triggerConfetti() {
+        const colors = ['#a864fd', '#29cdff', '#78ff44', '#ff718d', '#fdff6a'];
+        for (let i = 0; i < 50; i++) {
+            const conf = document.createElement('div');
+            conf.className = 'confetti';
+            conf.style.left = Math.random() * 100 + '%';
+            conf.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+            conf.style.animationDuration = (Math.random() * 3 + 2) + 's';
+            document.body.appendChild(conf);
+            
+            setTimeout(() => conf.remove(), 5000);
+        }
+    }
+
+    // Iniciar
+    init();
+
+</script>
+</body>
+</html>
